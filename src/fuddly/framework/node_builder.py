@@ -149,8 +149,8 @@ class NodeBuilder(object):
         todo = self._create_todo_list()
         loop = 0
         while todo:
-            if loop > 50:
-                print('\n*** Recursion Error ***\n')
+            if loop > 100:
+                print(f'\n*** Recursion Error {loop} ***\n')
                 pp(self.node_dico)
                 raise ValueError
             for node, func, args, unpack_args in todo:
@@ -309,7 +309,7 @@ class NodeBuilder(object):
     def __post_handling(self, desc, node, namespace=None):
         if not isinstance(node.cc, NodeInternals_Empty):
             if isinstance(desc.get('contents'), Node):
-                ref = self._handle_name(desc['contents'].name)
+                ref = self._handle_name(desc['contents'].name, namespace=namespace)
             else:
                 ref = self._handle_name(desc['name'], namespace=namespace)
             self.node_dico[ref] = node

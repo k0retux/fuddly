@@ -51,7 +51,7 @@ def ASN1UPER_Choice_Builder(node: Node | dict, choice_preamble_name='choice',
             node['sync_shape_with'] = choice_preamble_name
 
         nb_of_choices = len(node['contents']) if forced_nb_of_choices is None else forced_nb_of_choices
-        print(f'\n***DBG2 nb choice for {node['name']}: {nb_of_choices}, real:{len(node['contents'])}')
+        # print(f'\n***DBG2 nb choice for {node['name']}: {nb_of_choices}, real:{len(node['contents'])}')
 
         template = [
             {'name': choice_preamble_name,
