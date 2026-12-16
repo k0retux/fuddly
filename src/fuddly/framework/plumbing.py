@@ -488,7 +488,7 @@ class FmkPlumbing(object):
         self.next_data_id = None
         self.data_id_notified = None
 
-        self._continuous_monitoring_mode = False  # config parameter
+        self._continuous_monitoring_feature = False  # config parameter
         self.__continuous_monitoring_enabled = False
         self.__monitoring_task = None
 
@@ -503,13 +503,14 @@ class FmkPlumbing(object):
         # It is correctly serialized with self.process_data_and_send() and self.launch_director()
         # (Not with self._send_data_and_log() which is private method)
 
-        if not self._continuous_monitoring_mode:
+        if not self._continuous_monitoring_feature:
             return
 
         if value:
             if self.__monitoring_task is None:
                 self.__monitoring_task = FmkTask(self.CMON_TASK_REF,
-                                                 func=self._continuous_feedback_collecting, arg=None, period=0.1,
+                                                 func=self._continuous_feedback_collecting, arg=None,
+                                                 period=self._continuous_monitoring_period,
                                                  error_func=self._handle_fmk_exception,
                                                  cleanup_func=partial(self._unregister_task,
                                                                       self.CMON_TASK_REF,
@@ -520,13 +521,17 @@ class FmkPlumbing(object):
                 self.__monitoring_task.unpause()
 
             self.__continuous_monitoring_enabled = True
-            self.external_display.disp.print_status('Continuous monitoring enabled')
+            if self._tui:
+                self.external_display.disp.print_status('Continuous monitoring enabled')
+                self.external_display.disp.update_status_flags(monitor_mode=True)
 
         else:
             if self.__monitoring_task is not None:
                 self.__monitoring_task.pause()
             self.__continuous_monitoring_enabled = False
-            self.external_display.disp.print_status('Continuous monitoring disabled')
+            if self._tui:
+                self.external_display.disp.print_status('Continuous monitoring disabled')
+                self.external_display.disp.update_status_flags(monitor_mode=False)
 
     def _continuous_feedback_collecting(self, param):
         user_interrupt, go_on = self._collect_residual_feedback(force_mode=True,
@@ -539,7 +544,14 @@ class FmkPlumbing(object):
 
         self.check_clone_re = re.compile(r'(.*)#(\w{1,30})')
         self.config = config(self, path=[config_folder])
-        self._continuous_monitoring_mode = self.config.misc.continuous_monitoring_mode and self._tui
+
+        self._continuous_monitoring_possible_if_no_tui = self.config.misc.continuous_monitoring_possible_if_no_tui
+        if self._continuous_monitoring_possible_if_no_tui:
+            self._continuous_monitoring_feature = self.config.misc.continuous_monitoring_feature
+        else:
+            self._continuous_monitoring_feature = self.config.misc.continuous_monitoring_feature and self._tui
+
+        self._continuous_monitoring_period = self.config.misc.continuous_monitoring_period
 
         error_msg = None
 
@@ -559,7 +571,7 @@ class FmkPlumbing(object):
         self.last_feedback_gate = FeedbackGate(self.fmkDB, only_last_entries=True)
 
         # Fbk Gate to be used for out-of-fmk-order tasks (e.g., Tasks). This gate is agnostic to
-        # fmkdb.flush_feedback(). Thus feedback entries last longer there.
+        # fmkdb.flush_current_feedback(). Thus feedback entries last longer there.
         self.feedback_gate = FeedbackGate(self.fmkDB, only_last_entries=False)
 
         self._fmkDB_insert_dm_and_dmakers("generic", self._generic_tactics)
@@ -2102,6 +2114,20 @@ class FmkPlumbing(object):
     @EnforceOrder(accepted_states=["S2"])
     def start_continuous_monitoring(self):
         self.continuous_monitoring_enabled = True
+        if not self._continuous_monitoring_feature:
+            self.print(colorize(
+                f'\n[!] Continuous Monitoring feature is disabled'
+                f'\n    --> check attribute "continuous_monitoring_feature" in section [misc]'
+                f'\n        of file FmkPlumbing.ini',
+                rgb=Color.FMKINFO))
+
+        if not self._tui and not self._continuous_monitoring_possible_if_no_tui:
+            self.print(colorize(
+                f'\n[!] Continuous Monitoring feature is disabled when the framework is not used with a TUI'
+                f'\n    --> check attribute "continuous_monitoring_possible_if_no_tui" in section [misc]'
+                f'\n        of file FmkPlumbing.ini',
+                rgb=Color.FMKINFO))
+
 
     @EnforceOrder(accepted_states=["S2"])
     def stop_continuous_monitoring(self):

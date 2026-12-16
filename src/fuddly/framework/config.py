@@ -44,7 +44,9 @@ config_name = FmkPlumbing
 [misc]
 fuzz_delay = 0
 fuzz_burst = 1
-continuous_monitoring_mode = True
+continuous_monitoring_feature = True
+continuous_monitoring_possible_if_no_tui = False
+continuous_monitoring_period = 0.1
 
 [misc.doc]
 self: (default values used when the framework resets)

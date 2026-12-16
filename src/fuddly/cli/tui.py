@@ -90,6 +90,18 @@ fuddly_tui_tcss = """
     background: dodgerblue;
 }
 
+#monitor_flag {
+    color: auto;
+}
+
+.monitor_mode {
+    background: green;
+}
+
+.non_monitor_mode {
+    background: darkred;
+}
+
 #global_area {
     box-sizing: border-box;
     height: 1fr;
@@ -289,7 +301,7 @@ fuddly_tui_tcss = """
 """
 
 new_tcss_selectors = [
-    '#main_splitter'
+    '#monitor_flag'
 ]
 tcss_fname = os.path.join(config_folder, FUDDLY_TUI_FNAME)
 write_tcss = False
@@ -562,6 +574,7 @@ class StatusPanel(HorizontalGroup):
             # self.app.notify(f'Clear error list')
 
     def compose(self):
+        yield Label(' !mon ', id="monitor_flag", classes='non_monitor_mode')
         yield Label(' !burst ', id="burst_flag", classes='non_burst_mode')
         yield Button('clear', id='bs_clear_error', classes='small_button_status',
                      compact=True,
@@ -891,6 +904,7 @@ class FuddlyTUI(App):
                 burst = bitmap & (1 << RichTerm.ST_FLAGS_BURST)
                 new_error = bitmap & (1 << RichTerm.ST_FLAGS_NEW_ERROR)
                 err_info = parsed.group(3) if new_error else ''
+                monitor_mode = bitmap & (1 << RichTerm.ST_FLAGS_MONITOR)
 
                 if burst:
                     self._burst_flag.update(' burst ')
@@ -915,6 +929,15 @@ class FuddlyTUI(App):
                         self.app.notify(title='New error', message='Not added to the selector (no more place)')
 
                     self.app._error_flag.add_class('hl_error')
+
+                if monitor_mode:
+                    self._monitor_flag.update(' mon ')
+                    self._monitor_flag.remove_class('non_monitor_mode')
+                    self._monitor_flag.add_class('monitor_mode')
+                else:
+                    self._monitor_flag.update(' !mon ')
+                    self._monitor_flag.remove_class('monitor_mode')
+                    self._monitor_flag.add_class('non_monitor_mode')
 
                 # self.app.notify(f'burst: {burst}, error: {error} ({err_info})')
 
@@ -1002,6 +1025,7 @@ class FuddlyTUI(App):
         self._error_selector: Select = self.query_one("#error_selector")
         self._error_flag = self.query_one("#error_flag")
         self._burst_flag = self.query_one("#burst_flag")
+        self._monitor_flag = self.query_one("#monitor_flag")
 
         try:
             epobj = select.epoll()

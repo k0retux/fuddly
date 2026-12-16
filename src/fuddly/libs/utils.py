@@ -126,8 +126,11 @@ class RichTerm(Term):
     def __init__(self, title=None, keepterm=False):
         super().__init__(title=title, keepterm=keepterm)
         self.loggers_fifo = []
+        self.clean_up_fmk_status()
 
     def start(self):
+        self.clean_up_fmk_status()
+
         self.cmd_fifo = os.sep + os.path.join('tmp', 'fuddly_term_' + str(uuid.uuid4()))
         if not os.path.exists(self.cmd_fifo):
             os.mkfifo(self.cmd_fifo)
@@ -184,6 +187,12 @@ class RichTerm(Term):
         except FileNotFoundError:
             pass
 
+        self.clean_up_fmk_status()
+
+    def clean_up_fmk_status(self):
+        self._monitor_mode = None
+        self._burst_mode = None
+
     def print_on(self, fifo, s, newline=False):
         self._print(s, fifo, newline=newline)
 
@@ -219,11 +228,18 @@ class RichTerm(Term):
 
     ST_FLAGS_BURST = 0
     ST_FLAGS_NEW_ERROR = 1
+    ST_FLAGS_MONITOR = 2
 
-    def update_status_flags(self, burst_mode=False, new_error=False, error_info=''):
-        bitmap = (1 if burst_mode else 0) << self.ST_FLAGS_BURST
+    def update_status_flags(self, burst_mode=None, new_error=False, error_info='', monitor_mode=None):
+        if monitor_mode is not None:
+            self._monitor_mode = monitor_mode
+        if burst_mode is not None:
+            self._burst_mode = burst_mode
+
+        bitmap = (1 if self._burst_mode else 0) << self.ST_FLAGS_BURST
         bitmap += (1 if new_error else 0) << self.ST_FLAGS_NEW_ERROR
         err_info = error_info if new_error else ''
+        bitmap += (1 if self._monitor_mode else 0) << self.ST_FLAGS_MONITOR
         self._print(f'{self.CMD_STATUS_FLAGS}\x00{bitmap}\x00{err_info}\x00\x00', self.cmd_fifo, newline=True)
 
     def new_log_panel(self, title='', markup=False):
