@@ -26,6 +26,37 @@ import ddt
 from fuddly.test import mock
 
 from fuddly.framework.node import *
+from fuddly.framework.node_builder import NodeBuilder
+from fuddly.framework.value_types import String
+
+
+class TestEmptySeparatedNodes(unittest.TestCase):
+
+    def test_consecutive_empty_nodes(self):
+        desc = {
+            'name': 'root',
+            'determinist': True,
+            'separator': {
+                'contents': {'name': 'sep', 'contents': String(values=['|'])},
+                'prefix': False,
+                'suffix': False,
+            },
+            'contents': [
+                {'name': 'first', 'contents': String(values=['A'])},
+                *[
+                    {'name': f'empty{i}', 'contents': [
+                        {'name': f'absent{i}', 'qty': (0, 0),
+                         'contents': String(values=['X'])},
+                    ]}
+                    for i in range(3)
+                ],
+                {'name': 'last', 'contents': String(values=['Z'])},
+            ],
+        }
+
+        node = NodeBuilder().create_graph_from_desc(desc)
+        self.assertEqual(node.to_bytes(), b'A|Z')
+        self.assertEqual(node.to_bytes(), b'A|Z')
 
 @ddt.ddt
 class TestBitFieldCondition(unittest.TestCase):

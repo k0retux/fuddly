@@ -4862,10 +4862,10 @@ class NodeInternals_NonTerm(NodeInternals):
 
                 if node_with_no_children and n.is_attr_set(NodeInternals.AutoSeparator):
                     node_with_no_children = False
-                    assert idx > 0
-                    self.frozen_node_list.pop(idx)
+                    self.frozen_node_list.pop(idx - removed_cpt)
                     self._clone_separator_decrease_refcount()
-                    self.frozen_node_list.pop(idx-1)
+                    self.frozen_node_list.pop(idx - removed_cpt - 1)
+                    removed_cpt += 2
                     idx_ref -= 2
                     continue
                 elif (self.separator is not None and not self.separator.always
