@@ -1680,7 +1680,7 @@ class Database(object):
                 hdr3 = colorize(" ]===\n", rgb=Color.FMKINFOGROUP)
                 # print(hdr1 + hdr2 + hdr3)
                 text += hdr1 + hdr2 + hdr3
-                if not obj['complete']:
+                if obj.get('complete') is not None and not obj['complete']:
                     text += colorize(' [ Scenario ended prematurely ]\n', rgb=Color.ERROR)
                 prj = colorize(f" |_ Project: ", rgb=Color.FMKINFO)
                 prj += colorize(f"{obj['prj']}\n", rgb=Color.FMKSUBINFO)
