@@ -316,7 +316,9 @@ class SyncValueObj(SyncObj):
 
     def _get_processed_ref_value(self):
         ref_val = self._node.get_raw_value()
-        if self._compatible_with_base_value:
+        if self._compatible_with_base_value and isinstance(ref_val, int):
+            # ref_val could be an INT_str and in this case, fuzzy_mode of INT_str can also return
+            # character strings.
             if self.from_ref_func is None:
                 value = ref_val + self.base_value
             else:
@@ -330,7 +332,9 @@ class SyncValueObj(SyncObj):
     def _sync_nodes_specific(self, src_node):
         value = self._get_processed_ref_value()
 
-        ok = src_node.update_value(value)
+        ok = src_node.update_value(
+            NodeInternals_NonTerm.valuesync_corrupt_hook(src_node, value)
+        )
         if not ok:
             print(
                 f"\n*** WARNING: The node '{src_node.name}' failed to update with the value: {value}."
@@ -5480,6 +5484,19 @@ class NodeInternals_NonTerm(NodeInternals):
         else:
             return length
 
+
+    @staticmethod
+    def valuesync_corrupt_hook(node, value):
+        if node in node.env.nodes_to_corrupt:
+            corrupt_type, corrupt_op = node.env.nodes_to_corrupt[node]
+            if corrupt_type == Node.CORRUPT_VALUE_SYNC or corrupt_type is None:
+                return corrupt_op(value)
+            else:
+                return value
+        else:
+            return value
+
+
     def absorb(self, blob, constraints, conf, pending_postpone_desc=None):
         """
         TOFIX: Checking existence condition independently of data
@@ -7410,6 +7427,7 @@ class Node(object):
     CORRUPT_QTY_SYNC = 6
     CORRUPT_NODE_QTY = 7
     CORRUPT_SIZE_SYNC = 8
+    CORRUPT_VALUE_SYNC = 9
 
     def __init__(self, name, base_node=None,
                  ignore_frozen_state=False, accept_external_entanglement=False, acceptance_set=None,

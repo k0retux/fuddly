@@ -670,6 +670,7 @@ class sd_struct_constraints(StatefulOperator):
         ic_exist_cst = NodeInternalsCriteria(required_csts=[SyncScope.Existence])
         ic_qty_cst = NodeInternalsCriteria(required_csts=[SyncScope.Qty])
         ic_size_cst = NodeInternalsCriteria(required_csts=[SyncScope.Size])
+        ic_value_cst = NodeInternalsCriteria(required_csts=[SyncScope.Value])
         ic_minmax_cst = NodeInternalsCriteria(node_kinds=[NodeInternals_NonTerm])
 
         sem_crit = None if self.sem is None else NSC(optionalbut1_criteria=self.sem)
@@ -720,6 +721,16 @@ class sd_struct_constraints(StatefulOperator):
                 self.size_cst_nodelist_1.remove(n)
         self.size_cst_nodelist_2 = copy.copy(self.size_cst_nodelist_1)
 
+        self.value_cst_nodelist_1 = self.seed.get_reachable_nodes(internals_criteria=ic_value_cst, path_regexp=self.path,
+                                                                  semantics_criteria=sem_crit,
+                                                                  respect_order=True,
+                                                                  ignore_fstate=True)
+        nodelist = copy.copy(self.value_cst_nodelist_1)
+        for n in nodelist:
+            if n.get_path_from(self.seed) is None:
+                self.value_cst_nodelist_1.remove(n)
+        self.value_cst_nodelist_2 = copy.copy(self.value_cst_nodelist_1)
+
         if self.deep:
             minmax_cst_nodelist = self.seed.get_reachable_nodes(internals_criteria=ic_minmax_cst, path_regexp=self.path,
                                                                 semantics_criteria=sem_crit,
@@ -747,7 +758,8 @@ class sd_struct_constraints(StatefulOperator):
 
         self.max_runs = len(self.exist_cst_nodelist) + 2*len(self.size_cst_nodelist_1) + \
                         2*len(self.qty_cst_nodelist_1) + len(self.minmax_cst_nodelist_1) + \
-                        len(self.minmax_cst_nodelist_2) + len(self.minmax_cst_nodelist_3)
+                        len(self.minmax_cst_nodelist_2) + len(self.minmax_cst_nodelist_3) + \
+                        2*len(self.value_cst_nodelist_1)
 
         self.num_of_irrelevant_cases = 0
 
@@ -757,6 +769,22 @@ class sd_struct_constraints(StatefulOperator):
     OP_DEC_QTY_BY_1 = 'decrease quantity constraint by 1'
     OP_INC_SZ_BY_1 = 'increase size constraint by 1'
     OP_DEC_SZ_BY_1 = 'decrease size constraint by 1'
+    OP_INC_VALUE_BY_1 = 'increase value constraint by 1 if integer or increase size by 1 if string'
+    OP_DEC_VALUE_BY_1 = 'decrease value constraint by 1 if integer or decrease size by 1 if string'
+
+    @staticmethod
+    def _inc_value_sync(val: int | bytes):
+        if isinstance(val, int):
+            return val + 1
+        else:
+            return val + b'A'
+
+    @staticmethod
+    def _dec_value_sync(val: int | bytes):
+        if isinstance(val, int):
+            return val - 1
+        else:
+            return val[:-1]
 
     def transform_data(self, dm, target, data):
 
@@ -803,6 +831,20 @@ class sd_struct_constraints(StatefulOperator):
                         self.seed.env.add_node_to_corrupt(consumed_node, corrupt_type=Node.CORRUPT_SIZE_SYNC,
                                                           corrupt_op=lambda x: max(x-1, 0))
                         op_performed = self.OP_DEC_SZ_BY_1
+                        op_can_remove_node = False
+                elif self.value_cst_nodelist_1:
+                    consumed_node = self.value_cst_nodelist_1.pop()
+                    if self.idx == step_idx:
+                        self.seed.env.add_node_to_corrupt(consumed_node, corrupt_type=Node.CORRUPT_VALUE_SYNC,
+                                                          corrupt_op=sd_struct_constraints._inc_value_sync)
+                        op_performed = self.OP_INC_VALUE_BY_1
+                        op_can_remove_node = False
+                elif self.value_cst_nodelist_2:
+                    consumed_node = self.value_cst_nodelist_2.pop()
+                    if self.idx == step_idx:
+                        self.seed.env.add_node_to_corrupt(consumed_node, corrupt_type=Node.CORRUPT_VALUE_SYNC,
+                                          corrupt_op=sd_struct_constraints._dec_value_sync)
+                        op_performed = self.OP_DEC_VALUE_BY_1
                         op_can_remove_node = False
                 elif self.deep and self.minmax_cst_nodelist_1:
                     consumed_node, mini, maxi = self.minmax_cst_nodelist_1.pop()

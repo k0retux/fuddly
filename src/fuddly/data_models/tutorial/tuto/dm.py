@@ -1449,6 +1449,45 @@ class MyDF_DataModel(DataModel):
 
         self.register(bitstring_desc, bf_nested_desc, bit_oriented=True)
 
+        sync_val_desc = {
+            'name': 'sync_val',
+            'custo_set': MH.Custo.NTerm.CycleClone,
+            'contents': [
+                {'name': 'item',
+                 'qty': (1,10),
+                 'default_qty': 4,
+                 'contents': [
+                     {'name': 'prefix',
+                      'contents': String(values=['PR'])},
+                     {'name': 'id',
+                      'contents': INT_str(min=5, max=80),
+                      'default': 10},
+                     {'name': 'inside',
+                      'contents': [
+                          {'name': 'sprefix', 'contents': String(values=['=='])},
+                          {'name': 'subitem',
+                           'qty': (1,4), 'default_qty': 3,
+                           'contents': [
+                               {'name': 'prologue', 'contents': String(values=['[s]'])},
+                               {'name': 'id_p1',
+                                'sync_value_with': 'presuffix',
+                                'contents': String(values=['S/', 'T/', 'U/'])},
+                               {'name': 'id_p2', 'contents': String(values=['id:'])},
+                               {'name': 'id_synced',
+                                'sync_value_with': 'id',
+                                'contents': INT_str(min=5, max=80)},
+                               {'name': 'epilogue', 'contents': String(values=['[e]'])},
+                           ]}
+                      ]},
+                     {'name': 'presuffix',
+                      'contents': String(values=['S/', 'T/', 'U/']),
+                      'default': 'T'},
+                     {'name': 'suffix',
+                      'contents': String(values=['\n'])},
+                 ]}
+            ]}
+
+
         self.register(test_node_desc, abstest_desc, abstest2_desc,
                       separator_desc, separator_2_desc, separator_3_desc,
                       sync_desc, len_gen_desc, misc_gen_desc, offset_gen_desc,
@@ -1461,7 +1500,7 @@ class MyDF_DataModel(DataModel):
                       shape_type_1_desc, shape_type_2_desc, ns_desc, nested_nt_desc, def_qty_desc,
                       tlv_rec0_desc, tlv_rec0b_desc, tlv_rec1_desc, tlv_rec2_desc, tlv_rec3_desc,
                       tlv_rec4_desc, recbig_desc,
-                      optional_desc, fragment_desc)
+                      optional_desc, fragment_desc, sync_val_desc)
 
 
     def validation_tests(self):
